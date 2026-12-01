@@ -49,6 +49,7 @@ We are the OAuth provider exposed to Claude (with RFC 7591 Dynamic Client Regist
 | `create_template_from_pinterest` | no | Pin → saved template → `/api/templates/from-pinterest` |
 | `list_templates` | yes | Templates by category / own → `/api/templates` |
 | `check_fidelity` | no | Product-changed check → `/api/fidelity-check` (saves the verdict on the job) |
+| `create_review_link` | no | Public page with several finished jobs, for client review → `/api/review-links` |
 
 The workflow tools live in `src/mcp/specialized.ts`. `npx tsx scripts/tools-harness.mts` runs each one through an MCP client with upstream HTTP stubbed.
 

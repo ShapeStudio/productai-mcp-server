@@ -5,7 +5,7 @@ import { productaiRequest } from "../productai.js";
 
 /**
  * Workflow tools on top of the raw generate/job tools: PDP check, fidelity
- * check, product import, guided onboarding and Pinterest templates.
+ * check, review links, product import, guided onboarding and Pinterest templates.
  * Each one is a thin call to a relum-api `/api/*` route (or, for the PDP
  * check, the public site's audit route) plus markdown rendering.
  */
@@ -31,6 +31,7 @@ const ONBOARDING_CATEGORIES = [
 ] as const;
 
 const MAX_IMPORT_URLS = 10;
+const MAX_REVIEW_JOBS = 50;
 
 // The audit has no AI cost, but it emails the team and hits customer stores,
 // so keep each account to a sensible pace.
@@ -119,6 +120,50 @@ export function registerSpecializedTools(server: McpServer, userId: string): voi
         return { content: [text(renderFidelity(res.data, job_id ?? render_url!))] };
       } catch (err) {
         return fail(`Fidelity check failed: ${apiErr(err)}`);
+      }
+    }
+  );
+
+  // ── Review link ───────────────────────────────────────────────────────
+  server.registerTool(
+    "create_review_link",
+    {
+      title: "Create a review link",
+      description:
+        "Create one public link with several finished ProductAI generations, for a client or teammate to look at and comment on. " +
+        "Pass the job ids in the order they should appear. Anyone with the link can view the photos; commenting needs a free ProductAI login. " +
+        "The prompts and the user's email stay off the page unless `show_prompts` is true. " +
+        "Each call makes a new link, so call it once, when the user asks for a link to share. The user can turn it off under Shared in the dashboard. Free (no credits).",
+      annotations: {
+        title: "Create a review link",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+      inputSchema: {
+        job_ids: z
+          .array(z.number().int().positive())
+          .min(1)
+          .max(MAX_REVIEW_JOBS)
+          .describe(`Job ids of finished generations, in display order (1–${MAX_REVIEW_JOBS})`),
+        title: z.string().max(200).optional().describe("Title shown on the page, e.g. the client or campaign name"),
+        show_prompts: z
+          .boolean()
+          .default(false)
+          .describe("Also show the prompt behind each photo and the user's email on the page. Leave false for client reviews."),
+      },
+    },
+    async ({ job_ids, title, show_prompts }) => {
+      try {
+        const body: Record<string, unknown> = { job_ids, show_prompts };
+        if (title) body.title = title;
+        const res = (await productaiRequest(userId, "POST", "/api/review-links", body)) as Envelope<ReviewLink>;
+        return res.data?.url
+          ? { content: [text(renderReviewLink(res.data))] }
+          : fail("The link may have been created but nothing came back. Check Shared in the dashboard before trying again.");
+      } catch (err) {
+        return fail(`Could not create the review link: ${apiErr(err)}`);
       }
     }
   );
@@ -431,6 +476,18 @@ function renderAudit(r: AuditResponse, url: string): string {
   return lines.join("\n");
 }
 
+function renderReviewLink(d: ReviewLink): string {
+  return [
+    `**Review link ready**${d.title ? ` · ${d.title}` : ""} · ${d.count} photo${d.count === 1 ? "" : "s"}`,
+    "",
+    d.url,
+    "",
+    "Anyone with the link can view the photos; commenting needs a ProductAI login. " +
+      (d.shows_prompts ? "The prompts and the account email are shown. " : "The prompts and the account email are not shown. ") +
+      "It can be turned off under Shared in the dashboard.",
+  ].join("\n");
+}
+
 function renderFidelity(d: FidelityResult | undefined, subject: number | string): string {
   if (!d) return "The check ran but returned no verdict.";
   const label = typeof subject === "number" ? `job ${subject}` : "this image";
@@ -611,6 +668,13 @@ interface FidelityResult {
   verdict: "ok" | "flagged";
   category?: string | null;
   note?: string | null;
+}
+interface ReviewLink {
+  id: string;
+  url: string;
+  title?: string | null;
+  count: number;
+  shows_prompts: boolean;
 }
 interface ImportedProduct {
   product_id?: number | null;

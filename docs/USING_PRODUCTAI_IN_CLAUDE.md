@@ -62,6 +62,7 @@ You never touch an API key. The connector mints (or reuses) one on your account 
 | `create_template_from_pinterest` | Turn a Pinterest pin into a reusable scene template saved to your account. |
 | `list_templates` | Browse scene templates by category, or your own saved ones. |
 | `check_fidelity` | Compare a generated photo with your original and flag any change to the product (text, colour, shape, missing parts, size). Free. |
+| `create_review_link` | Make one link with several finished photos for a client to view and comment on. Prompts stay private. Free. |
 
 You don't normally call these by name — just describe what you want and Claude picks the right one.
 
