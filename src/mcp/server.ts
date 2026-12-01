@@ -11,8 +11,10 @@ import {
   GEMINI_OMNI_MAX_DURATION,
   GEMINI_OMNI_DEFAULT_DURATION,
   UPLOAD_MAX_BYTES,
+  IMAGE_RESOLUTIONS,
   productaiRequest,
   productaiUpload,
+  resolutionProblem,
 } from "../productai.js";
 import { prepareUpload } from "../upload-validation.js";
 import { registerSpecializedTools } from "./specialized.js";
@@ -24,6 +26,14 @@ function isVideoUrl(url: string): boolean {
 }
 
 const MAX_COUNT = 4;
+
+const resolutionInput = z
+  .enum(IMAGE_RESOLUTIONS)
+  .optional()
+  .describe(
+    "Output size, for nanobananapro, nanobanana2 and nanobanana2.1 only. Default 2K. " +
+      "4K costs twice the credits, so use it only when the user asked for 4K or higher resolution; give it more time (max_wait_seconds 240 or more)."
+  );
 
 export function buildMcpServer(userId: string): McpServer {
   const server = new McpServer({
@@ -176,15 +186,18 @@ export function buildMcpServer(userId: string): McpServer {
           .max(MAX_COUNT)
           .default(1)
           .describe(`Number of variants to generate in parallel (1-${MAX_COUNT}). Each consumes credits.`),
+        resolution: resolutionInput,
       },
     },
-    async ({ image_url, prompt, model, count }) => {
+    async ({ image_url, prompt, model, count, resolution }) => {
+      const problem = resolutionProblem(model, resolution);
+      if (problem) return { isError: true, content: [{ type: "text", text: problem }] };
       const results = await Promise.allSettled(
         Array.from({ length: count }, () =>
-          productaiRequest(userId, "POST", "/api/generate", { model, image_url, prompt })
+          productaiRequest(userId, "POST", "/api/generate", { model, image_url, prompt, ...(resolution ? { resolution } : {}) })
         )
       );
-      const lines: string[] = [`**${count} generation job${count === 1 ? "" : "s"} started** · model: \`${model}\``, ""];
+      const lines: string[] = [`**${count} generation job${count === 1 ? "" : "s"} started** · model: \`${model}\`${resolution ? ` · ${resolution}` : ""}`, ""];
       results.forEach((r, i) => {
         if (r.status === "fulfilled") {
           const id = (r.value as GenStart).data?.id;
@@ -286,16 +299,19 @@ export function buildMcpServer(userId: string): McpServer {
           .max(MAX_COUNT)
           .default(1)
           .describe(`Number of variants to generate in parallel (1-${MAX_COUNT}).`),
+        resolution: resolutionInput,
         max_wait_seconds: z.number().int().min(5).max(300).default(120),
         preview: z.boolean().default(true),
       },
     },
-    async ({ image_url, prompt, model, count, max_wait_seconds, preview }) => {
+    async ({ image_url, prompt, model, count, resolution, max_wait_seconds, preview }) => {
+      const problem = resolutionProblem(model, resolution);
+      if (problem) return { isError: true, content: [{ type: "text", text: problem }] };
       try {
         // Fan out N parallel /generate calls
         const started = await Promise.all(
           Array.from({ length: count }, () =>
-            productaiRequest(userId, "POST", "/api/generate", { model, image_url, prompt })
+            productaiRequest(userId, "POST", "/api/generate", { model, image_url, prompt, ...(resolution ? { resolution } : {}) })
               .then((g) => ({ ok: true as const, data: g as GenStart }))
               .catch((e) => ({ ok: false as const, error: errMsg(e) }))
           )

@@ -26,6 +26,18 @@ export const MODELS = [
 
 export type Model = (typeof MODELS)[number];
 
+// Output sizes for stills. Only these models take one (the API ignores it, or
+// the upstream rejects it, for the rest); 4K costs twice the credits.
+export const IMAGE_RESOLUTIONS = ["1K", "2K", "4K"] as const;
+export type ImageResolution = (typeof IMAGE_RESOLUTIONS)[number];
+export const RESOLUTION_MODELS: readonly Model[] = ["nanobananapro", "nanobanana2", "nanobanana2.1"];
+
+/** Why this model cannot take this resolution, or null when it can. */
+export function resolutionProblem(model: Model, resolution: ImageResolution | undefined): string | null {
+  if (!resolution || RESOLUTION_MODELS.includes(model)) return null;
+  return `\`resolution\` only works with ${RESOLUTION_MODELS.join(", ")}, not ${model}. Nothing was generated.`;
+}
+
 // Video generation — POST /api/generate-video
 // - seedance     (Seedance 2.0): text-to-video or reference-to-video, billed by resolution × duration
 // - gemini-omni  (Gemini Omni Flash): reference-to-video only, billed by duration
