@@ -57,21 +57,28 @@ app.use("/assets", express.static(assetsDir, { maxAge: "7d", immutable: false })
 // Root → docs (so people hitting https://mcp.productai.photo/ in a browser land somewhere useful)
 app.get("/", (_req, res) => res.redirect(302, "/docs"));
 
-// Active MCP sessions, keyed by Mcp-Session-Id
-const sessions = new Map<string, StreamableHTTPServerTransport>();
+// Active MCP sessions, keyed by Mcp-Session-Id, with the account that opened each.
+// In memory: a deploy or restart ends them all.
+const sessions = new Map<string, { transport: StreamableHTTPServerTransport; userId: string }>();
 
 app.all("/mcp", requireBearer, async (req, res) => {
   const userId = req.mcpAuth!.sub;
   setUserContext(req.mcpAuth!);
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
 
-  let transport: StreamableHTTPServerTransport | undefined = sessionId ? sessions.get(sessionId) : undefined;
+  // A session acts as the account that opened it, so nobody else's token may use it.
+  const session = sessionId ? sessions.get(sessionId) : undefined;
+  let transport = session?.userId === userId ? session.transport : undefined;
 
   if (!transport) {
     if (req.method !== "POST" || !isInitializeRequest(req.body)) {
-      res.status(400).json({
+      // Unknown session → 404: the MCP spec's signal to initialize again. With
+      // 400 a client kept using the dead session after every deploy (SHA-674).
+      res.status(sessionId ? 404 : 400).json({
         jsonrpc: "2.0",
-        error: { code: -32000, message: "No active session. Send an initialize request first." },
+        error: sessionId
+          ? { code: -32001, message: "Session not found. Send an initialize request to start a new one." }
+          : { code: -32000, message: "No active session. Send an initialize request first." },
         id: null,
       });
       return;
@@ -79,7 +86,7 @@ app.all("/mcp", requireBearer, async (req, res) => {
     const newTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (sid) => {
-        sessions.set(sid, newTransport);
+        sessions.set(sid, { transport: newTransport, userId });
       },
     });
     newTransport.onclose = () => {
