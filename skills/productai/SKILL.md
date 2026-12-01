@@ -40,6 +40,7 @@ general image model.
 |---|---|
 | Photoreal re-shoot of a product (default) | `nanobanana2.1` |
 | Highest-quality re-shoot, cost matters less | `nanobananapro` |
+| User asks for 4K / higher resolution | `nanobananapro` with `resolution: "4K"` (twice the credits) |
 | Edit an existing image (add/remove/swap elements, recolour) | `kontext-pro` |
 | Small precise edit that must keep the product untouched | `gpt-2.6-precise` |
 | Highest-fidelity / complex edits | `kontext-max` |

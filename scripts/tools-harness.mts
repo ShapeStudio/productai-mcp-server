@@ -15,6 +15,7 @@ const stub: Record<string, unknown> = {
     store: { status: "ok", mode: "store", store: "candles.co", products: 24, source: "feed", metrics: [{ label: "Photos per product", value: "2.1", bench }], scoreBench: bench, issues: [], strengths: [] },
     product: { status: "ok", mode: "product", store: "candles.co", source: "feed", product: { title: "Amber Candle", url: "u" }, countKnown: true, score: 41, verdict: "Needs work", bench: { score: bench, photos: { typical: 5, betterThan: 10, n: 140 } }, photos: [{ src: "a" }, { src: "b" }], issues: [{ severity: "bad", title: "Only 2 photos", detail: "Shoppers expect 5+." }, { severity: "warn", title: "No lifestyle shot", detail: "All photos are on white." }], strengths: ["Main image on white"] },
   },
+  "POST /v1/api/generate": { status: "OK", data: { id: 501 } },
   "POST /v1/api/fidelity-check": { status: "OK", data: { verdict: "flagged", category: "text", note: "Label reads 'AMBR' instead of 'AMBER'." } },
   "POST /v1/api/review-links": { status: "OK", data: { id: "ab-1", url: "https://www.productai.photo/shared/c/ab-1", title: "Xmas", count: 2, shows_prompts: false } },
   "POST /v1/api/import-product": { status: "OK", data: { product_id: 7, title: "Amber Candle", source_url: "u", assets: [{ id: 1, url: "https://cdn/x1.jpg" }, { id: 2, url: "https://cdn/x2.jpg" }] } },
@@ -48,6 +49,10 @@ const run = async (name: string, args: Record<string, unknown>) => {
   const r: any = await client.callTool({ name, arguments: args });
   console.log(`\n===== ${name} ${JSON.stringify(args)}${r.isError ? " [isError]" : ""}\n${r.content.map((c: any) => c.text).join("\n")}`);
 };
+await run("generate_image", { image_url: "https://cdn/x1.jpg", prompt: "p", model: "nanobananapro", resolution: "4K" });
+await run("generate_image", { image_url: "https://cdn/x1.jpg", prompt: "p", model: "nanobananapro" });
+await run("generate_image", { image_url: "https://cdn/x1.jpg", prompt: "p", model: "gpt-2.6", resolution: "4K" });
+await run("generate_and_wait", { image_url: "https://cdn/x1.jpg", prompt: "p", model: "seedream", resolution: "4K" });
 await run("test_pdp", { url: "https://candles.co/products/amber" });
 await run("check_fidelity", { job_id: 123 });
 await run("check_fidelity", { render_url: "https://cdn/r.jpg" });
