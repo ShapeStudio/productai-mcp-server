@@ -152,3 +152,4 @@ see each one." The user already asked to see them.
 | `create_template_from_pinterest` | User shares a Pinterest pin of a look they want. |
 | `list_templates` | User wants scene ideas for their category. |
 | `check_fidelity` | After generating, before the user publishes — confirm the product didn't change. |
+| `create_review_link` | User wants to send finished photos to a client or teammate — pass the job ids in display order. |

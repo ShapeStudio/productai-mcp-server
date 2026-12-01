@@ -16,6 +16,7 @@ const stub: Record<string, unknown> = {
     product: { status: "ok", mode: "product", store: "candles.co", source: "feed", product: { title: "Amber Candle", url: "u" }, countKnown: true, score: 41, verdict: "Needs work", bench: { score: bench, photos: { typical: 5, betterThan: 10, n: 140 } }, photos: [{ src: "a" }, { src: "b" }], issues: [{ severity: "bad", title: "Only 2 photos", detail: "Shoppers expect 5+." }, { severity: "warn", title: "No lifestyle shot", detail: "All photos are on white." }], strengths: ["Main image on white"] },
   },
   "POST /v1/api/fidelity-check": { status: "OK", data: { verdict: "flagged", category: "text", note: "Label reads 'AMBR' instead of 'AMBER'." } },
+  "POST /v1/api/review-links": { status: "OK", data: { id: "ab-1", url: "https://www.productai.photo/shared/c/ab-1", title: "Xmas", count: 2, shows_prompts: false } },
   "POST /v1/api/import-product": { status: "OK", data: { product_id: 7, title: "Amber Candle", source_url: "u", assets: [{ id: 1, url: "https://cdn/x1.jpg" }, { id: 2, url: "https://cdn/x2.jpg" }] } },
   "GET /v1/api/products": { status: "OK", data: [{ id: 7, name: "Amber Candle", sku: "AC-1", size: "8cm", cover_url: "https://cdn/x1.jpg", asset_count: 2 }] },
   "POST /v1/api/templates/from-pinterest": { status: "OK", data: { id: 99, title: "Moody walnut", prompt: "On a dark walnut table, warm window light.", cover_url: "https://cdn/pin.jpg", source_url: "p" } },
@@ -50,6 +51,8 @@ const run = async (name: string, args: Record<string, unknown>) => {
 await run("test_pdp", { url: "https://candles.co/products/amber" });
 await run("check_fidelity", { job_id: 123 });
 await run("check_fidelity", { render_url: "https://cdn/r.jpg" });
+await run("create_review_link", { job_ids: [12, 11], title: "Xmas" });
+await run("create_review_link", { job_ids: [] });
 await run("import_products", { urls: ["https://candles.co/products/amber", "https://bad.example/p"] });
 await run("list_products", {});
 await run("create_template_from_pinterest", { url: "https://pinterest.com/pin/123" });
